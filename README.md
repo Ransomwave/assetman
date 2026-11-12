@@ -97,7 +97,7 @@ Assetman is configured with a project file called `assetman.json`. It is require
 - `universeId`: number (optional)
   - The universe that gets access to every upload. Without it, uploaded assets may not load in your game.
 - `placeId`: number (optional)
-  - Picks the right Studio window when several are open.
+  - The place assetman works on. When set, assetman refuses to run against any other place, even if it's the only one open.
 - `apiKeyEnv`: string (optional)
   - The environment variable holding your API key. Defaults to `ASSETMAN_API_KEY`.
 - `studioFlags`: boolean (optional)

@@ -109,8 +109,14 @@ async function pickStudio(
     throw new Error("No Roblox Studio in Edit mode is connected to MCP.");
   }
 
-  const matching = editStudios.find((studio) => studio.placeId === placeId);
-  if (matching) return matching;
+  if (placeId !== undefined) {
+    const matching = editStudios.find((studio) => studio.placeId === placeId);
+    if (matching) return matching;
+    const open = editStudios.map((studio) => studio.name).join(", ");
+    throw new Error(
+      `Place ${placeId} from assetman.json isn't open in Studio (open: ${open}).`,
+    );
+  }
   if (editStudios.length === 1) return editStudios[0];
 
   return select({
