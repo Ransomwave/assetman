@@ -9,6 +9,10 @@ import { findStudioContentDir } from "./install.ts";
 
 const SCAN_SCRIPT_URL = new URL("../../luau/scan.luau", import.meta.url);
 const LUAU_STRING_LEVEL = "==========";
+// Studio's MCP cuts replies off at 100,000 characters; stay well under it.
+const CHUNK_BYTES = 90_000;
+const OUTPUT_GLOBAL = "assetmanOutput";
+const CHUNKED_MARKER = "assetman:chunked:";
 
 export type StudioInfo = {
   id: string;
@@ -140,13 +144,62 @@ export async function runScanScript<Result>(
 
   const script = await readFile(SCAN_SCRIPT_URL, "utf8");
   const decodeCall = `game:GetService("HttpService"):JSONDecode([${LUAU_STRING_LEVEL}[${json}${closing})`;
-  const output = await connection.runLuau(
-    `${script}\nreturn main(${decodeCall})\n`,
+  const reply = await connection.runLuau(
+    `${script}
+const output = main(${decodeCall})
+if #output <= ${CHUNK_BYTES} then
+\treturn output
+end
+_G.${OUTPUT_GLOBAL} = output
+return "${CHUNKED_MARKER}" .. #output
+`,
   );
+
+  const output = reply.startsWith(CHUNKED_MARKER)
+    ? await readChunkedOutput(
+        connection,
+        Number(reply.slice(CHUNKED_MARKER.length)),
+      )
+    : reply;
 
   try {
     return JSON.parse(output) as Result;
   } catch {
-    throw new Error(`Studio returned an unexpected result: ${output}`);
+    throw new Error(
+      `Studio returned an unexpected result: ${output.slice(0, 500)}`,
+    );
   }
+}
+
+/**
+ * Reads a result Studio parked in `_G` because it was too long for one MCP reply,
+ * in pieces that never split a UTF-8 character.
+ */
+export async function readChunkedOutput(
+  connection: StudioConnection,
+  byteLength: number,
+): Promise<string> {
+  const chunks: Buffer[] = [];
+  let start = 1;
+  try {
+    while (start <= byteLength) {
+      const chunk = await connection.runLuau(`
+const output: string = _G.${OUTPUT_GLOBAL}
+local stop = math.min(${start} + ${CHUNK_BYTES} - 1, #output)
+-- Back up past UTF-8 continuation bytes so the next chunk starts on a whole character.
+while stop < #output and bit32.band(string.byte(output, stop + 1), 0xC0) == 0x80 do
+\tstop -= 1
+end
+return string.sub(output, ${start}, stop)
+`);
+      const bytes = Buffer.from(chunk, "utf8");
+      if (bytes.length === 0)
+        throw new Error("Studio returned an empty chunk.");
+      chunks.push(bytes);
+      start += bytes.length;
+    }
+  } finally {
+    await connection.runLuau(`_G.${OUTPUT_GLOBAL} = nil`);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
