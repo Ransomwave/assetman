@@ -27,7 +27,11 @@ program
   .option("-y, --yes", "apply without asking")
   .option(
     "--upload [paths...]",
-    "upload out-of-date assets to Roblox (all, or only these files/folders)",
+    "upload out-of-date assets the open place uses (all, or only these files/folders)",
+  )
+  .option(
+    "--include-unused",
+    "with --upload, also upload assets the open place doesn't reference",
   )
   .action((options) => sync(process.cwd(), options));
 

@@ -2,7 +2,11 @@ import { consola } from "consola";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import type { Config } from "../project/config.ts";
-import type { Lockfile } from "../project/lockfile.ts";
+import {
+  currentValue,
+  type LockEntry,
+  type Lockfile,
+} from "../project/lockfile.ts";
 import { canUpload, OpenCloud, uploadsAsModel } from "./openCloud.ts";
 import {
   findCloudByHash,
@@ -12,6 +16,29 @@ import {
 
 /** Paths to upload: `true` means every asset, a list means those files or folders. */
 export type UploadSelection = boolean | string[];
+
+/**
+ * Splits upload candidates by whether the place references any of their values
+ * (current, local copy, or history).
+ */
+export function splitByUse(
+  lockfile: Lockfile,
+  paths: string[],
+  referencedValues: Set<string>,
+): { used: string[]; unused: string[] } {
+  const isUsed = (path: string) =>
+    assetValues(lockfile[path]).some((value) => referencedValues.has(value));
+  return {
+    used: paths.filter(isUsed),
+    unused: paths.filter((path) => !isUsed(path)),
+  };
+}
+
+/** Every value a reference to this asset could have: current, local copy, or old. */
+export function assetValues(entry: LockEntry): string[] {
+  const values = [currentValue(entry), entry.local, ...entry.history];
+  return values.filter((value): value is string => value !== undefined);
+}
 
 export function openCloudFromEnv(config: Config): OpenCloud | undefined {
   const apiKey = config.apiKeyEnv && process.env[config.apiKeyEnv];

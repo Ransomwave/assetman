@@ -17,6 +17,21 @@ type RewriteReport = {
   pbrLocal: string[];
 };
 
+/** Which of `values` the open place references (instance properties and script strings). */
+export async function findReferencedValues(
+  projectDir: string,
+  values: string[],
+): Promise<Set<string>> {
+  const wanted = Object.fromEntries(values.map((value) => [value, true]));
+  const { used } = await withStudio(projectDir, (connection) =>
+    runScanScript<{ used: string[] }>(connection, {
+      mode: "findUsed",
+      values: wanted,
+    }),
+  );
+  return new Set(used);
+}
+
 /** Rewrites every old asset value in the open place to its current value. */
 export async function rewriteReferences(
   projectDir: string,

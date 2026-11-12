@@ -48,9 +48,12 @@ assetman sync -y # Applies without asking
 
 To upload assets to Roblox, use `--upload`. It uploads every asset whose cloud copy is out of date, or only the files and folders you give it. References switch over to the uploaded ID right away, without waiting for moderation. Later syncs check the moderation result and warn you about rejected assets.
 
+Assets the open place doesn't reference are skipped, so unused files never get uploaded (and moderated) by accident. If an asset is only used in another place, or you want to upload it before using it, pass `--include-unused`.
+
 ```bash
 assetman sync --upload
 assetman sync --upload assets/sfx assets/ui/logo.png
+assetman sync --upload --include-unused
 ```
 
 You can also perform a dry run to see which assets would be synced. This exits with a non-zero status code if anything is out of date, so you can use it for CI checks.

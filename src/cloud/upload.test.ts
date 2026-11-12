@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import type { Lockfile } from "../project/lockfile.ts";
-import { pathsToUpload } from "./upload.ts";
+import { pathsToUpload, splitByUse } from "./upload.ts";
 
 const HASH = "a".repeat(64);
 const ASSETS_DIR = resolve("project", "assets");
@@ -47,4 +47,33 @@ test("accepts paths relative to the current folder", () => {
     "ui/logo.png",
     "models/house.fbx",
   ]);
+});
+
+test("splits uploads by whether the place references any of their values", () => {
+  const usage: Lockfile = {
+    "ui/logo.png": {
+      hash: HASH,
+      local: "rbxasset://assetman/ui/logo.aaaaaaaa.png",
+      history: [],
+    },
+    "ui/old.png": {
+      hash: HASH,
+      local: "rbxasset://assetman/ui/old.bbbbbbbb.png",
+      history: ["rbxassetid://5"],
+    },
+    "sfx/door.ogg": {
+      hash: HASH,
+      local: "rbxasset://assetman/sfx/door.cccccccc.ogg",
+      history: [],
+    },
+  };
+  const referenced = new Set([
+    "rbxasset://assetman/ui/logo.aaaaaaaa.png",
+    "rbxassetid://5",
+  ]);
+
+  assert.deepEqual(splitByUse(usage, Object.keys(usage), referenced), {
+    used: ["ui/logo.png", "ui/old.png"],
+    unused: ["sfx/door.ogg"],
+  });
 });

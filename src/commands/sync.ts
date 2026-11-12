@@ -7,6 +7,8 @@ import {
   openCloudFromEnv,
   pathsToUpload,
   refreshModeration,
+  assetValues,
+  splitByUse,
   type UploadSelection,
   uploadAssets,
 } from "../cloud/upload.ts";
@@ -27,12 +29,18 @@ import {
   staleLocalCopies,
 } from "../project/reconcile.ts";
 import { ensureStudioFlags, findStudioContentDir } from "../studio/install.ts";
-import { findMeshIdInModel, rewriteReferences } from "../studio/references.ts";
+import {
+  findMeshIdInModel,
+  findReferencedValues,
+  rewriteReferences,
+} from "../studio/references.ts";
 
 export type SyncOptions = {
   dryRun?: boolean;
   yes?: boolean;
   upload?: UploadSelection;
+  /** Uploads assets even when the open place doesn't reference them. */
+  includeUnused?: boolean;
 };
 
 export async function sync(
@@ -66,7 +74,10 @@ export async function sync(
 
   const assets = await scanAssets(assetsDir, config.mesh, config.ignore);
   const { lockfile, changes } = reconcile(assets, previousLockfile);
-  const uploads = pathsToUpload(lockfile, options.upload ?? false, assetsDir);
+  let uploads = pathsToUpload(lockfile, options.upload ?? false, assetsDir);
+  if (uploads.length > 0 && !options.includeUnused) {
+    uploads = await keepUsedUploads(projectDir, lockfile, uploads);
+  }
 
   const missingCopies: ProcessedAsset[] = [];
   for (const asset of assets) {
@@ -131,6 +142,36 @@ export async function sync(
   }
 
   await removeStaleCopies(contentDir, lockfile);
+}
+
+/**
+ * Drops uploads the open place doesn't reference, so unused files never get uploaded
+ * (and moderated) by accident. Refuses to guess when Studio can't be reached.
+ */
+async function keepUsedUploads(
+  projectDir: string,
+  lockfile: Lockfile,
+  uploads: string[],
+): Promise<string[]> {
+  let referencedValues: Set<string>;
+  try {
+    const candidates = uploads.flatMap((path) => assetValues(lockfile[path]));
+    referencedValues = await findReferencedValues(projectDir, candidates);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `Couldn't check which assets the place uses (${reason}). Open Studio, or pass --include-unused to upload anyway.`,
+    );
+  }
+
+  const { used, unused } = splitByUse(lockfile, uploads, referencedValues);
+  if (unused.length > 0) {
+    consola.warn(
+      `Not uploading ${unused.length} assets the open place doesn't use (pass --include-unused to upload them):\n` +
+        unused.map((path) => `  ${path}`).join("\n"),
+    );
+  }
+  return used;
 }
 
 /** Deletes local copies no asset uses anymore. Places still pointing at one get fixed by their next sync. */

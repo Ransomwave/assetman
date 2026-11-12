@@ -32,11 +32,13 @@ const LOAD_ATTEMPTS = 5
 const LOAD_RETRY_SECONDS = 2
 
 type Input = {
-	mode: "rewrite" | "scan" | "findMeshIds",
+	mode: "rewrite" | "scan" | "findUsed" | "findMeshIds",
 	-- Old value -> new value (rewrite mode).
 	rewrites: { [string]: string }?,
 	-- Values assetman already manages (scan mode).
 	known: { [string]: boolean }?,
+	-- Values to look for (findUsed mode).
+	values: { [string]: boolean }?,
 	-- Uploaded Model to look inside (findMeshIds mode).
 	modelId: number?,
 }
@@ -266,11 +268,15 @@ local function isUserAsset(value: string): boolean
 	return not isBuiltin
 end
 
-local function scan(known: { [string]: boolean })
+--[=[
+	Collects asset references that aren't in `known`, with the instances using them.
+	When `only` is given, references to other values are ignored.
+]=]
+local function scan(known: { [string]: boolean }, only: { [string]: boolean }?)
 	const unmanaged: { [string]: { string } } = {}
 
 	local function record(value: string, path: string)
-		if known[value] or not isUserAsset(value) then
+		if known[value] or not isUserAsset(value) or (only and not only[value]) then
 			return
 		end
 		const paths = unmanaged[value] or {}
@@ -340,6 +346,12 @@ end
 local function main(input: Input): string
 	if input.mode == "rewrite" then
 		return HttpService:JSONEncode(rewrite(input.rewrites or {}))
+	elseif input.mode == "findUsed" then
+		const used: { string } = {}
+		for value in scan({}, input.values or {}).unmanaged do
+			table.insert(used, value)
+		end
+		return HttpService:JSONEncode({ used = used })
 	elseif input.mode == "findMeshIds" then
 		return HttpService:JSONEncode(findMeshIds(input.modelId :: number))
 	end
