@@ -1,0 +1,35 @@
+{
+  "name": "assetman",
+  "version": "0.1.0",
+  "description": "Asset manager for Roblox.",
+  "type": "module",
+  "bin": {
+    "assetman": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "node src/cli.ts",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "format": "prettier --write src"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@inquirer/prompts": "^8.7.5",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "commander": "^15.1.0",
+    "consola": "^3.4.2",
+    "sharp": "^0.35.5",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/three": "^0.187.0",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.2"
+  }
+}
