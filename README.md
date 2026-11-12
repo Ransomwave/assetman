@@ -104,6 +104,8 @@ Assetman is configured with a project file called `assetman.json`. It is require
   - Lets `sync` set the FFlag that makes local textures render on SurfaceAppearances and MaterialVariants. Defaults to `false`. Restart Studio after it changes.
 - `mesh`: [Mesh](#mesh) (optional)
   - How meshes are converted for Studio.
+- `ignore`: string[] (optional)
+  - Globs for files to skip, relative to the assets folder. For example, `["**/*_old.*", "wip/**"]`.
 
 #### Creator
 

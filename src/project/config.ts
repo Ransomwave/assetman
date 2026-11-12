@@ -19,6 +19,8 @@ export type Config = {
   apiKeyEnv?: string;
   /** How .glb/.gltf files are converted into local meshes. */
   mesh: MeshOptions;
+  /** Globs (relative to the assets folder) for files `sync` skips. */
+  ignore?: string[];
 };
 
 export const DEFAULT_CONFIG: Config = {
@@ -56,6 +58,14 @@ export async function loadConfig(projectDir: string): Promise<Config> {
     throw new Error(
       `${CONFIG_FILE_NAME}: "mesh.center" must be true or false.`,
     );
+  }
+
+  const isValidIgnore =
+    config.ignore === undefined ||
+    (Array.isArray(config.ignore) &&
+      config.ignore.every((pattern) => typeof pattern === "string"));
+  if (!isValidIgnore) {
+    throw new Error(`${CONFIG_FILE_NAME}: "ignore" must be a list of globs.`);
   }
 
   return { ...DEFAULT_CONFIG, ...config, assets: config.assets, mesh };

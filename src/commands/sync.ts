@@ -64,7 +64,7 @@ export async function sync(
       ? await refreshModeration(cloud, previousLockfile)
       : false;
 
-  const assets = await scanAssets(assetsDir, config.mesh);
+  const assets = await scanAssets(assetsDir, config.mesh, config.ignore);
   const { lockfile, changes } = reconcile(assets, previousLockfile);
   const uploads = pathsToUpload(lockfile, options.upload ?? false, assetsDir);
 
@@ -164,13 +164,15 @@ function printCurrentValues(
 type ProcessedAsset = ScannedAsset & { data: Buffer };
 
 // ponytail: reprocesses every image on each sync; cache by source hash if it gets slow.
-async function scanAssets(
+export async function scanAssets(
   assetsDir: string,
   meshOptions: MeshOptions,
+  ignore: string[] = [],
 ): Promise<ProcessedAsset[]> {
   const assets: ProcessedAsset[] = [];
 
-  for await (const relativePath of glob("**/*", { cwd: assetsDir })) {
+  const files = glob("**/*", { cwd: assetsDir, exclude: ignore });
+  for await (const relativePath of files) {
     if (!SUPPORTED_EXTENSIONS.has(extname(relativePath).toLowerCase()))
       continue;
 
