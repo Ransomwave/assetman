@@ -3,6 +3,7 @@ import { consola } from "consola";
 import { createHash } from "node:crypto";
 import { access, glob, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, sep } from "node:path";
+import ora from "ora";
 import {
   openCloudFromEnv,
   pathsToUpload,
@@ -69,14 +70,20 @@ export async function sync(
   const previousLockfile = await readLockfile(projectDir);
   const moderationChanged =
     cloud && !options.dryRun
-      ? await refreshModeration(cloud, previousLockfile)
+      ? await withSpinner("Checking moderation status", () =>
+          refreshModeration(cloud, previousLockfile),
+        )
       : false;
 
-  const assets = await scanAssets(assetsDir, config.mesh, config.ignore);
+  const assets = await withSpinner("Scanning assets", () =>
+    scanAssets(assetsDir, config.mesh, config.ignore),
+  );
   const { lockfile, changes } = reconcile(assets, previousLockfile);
   let uploads = pathsToUpload(lockfile, options.upload ?? false, assetsDir);
   if (uploads.length > 0 && !options.includeUnused) {
-    uploads = await keepUsedUploads(projectDir, lockfile, uploads);
+    uploads = await withSpinner("Checking which assets the place uses", () =>
+      keepUsedUploads(projectDir, lockfile, uploads),
+    );
   }
 
   const missingCopies: ProcessedAsset[] = [];
@@ -133,7 +140,9 @@ export async function sync(
   if (options.dryRun) return;
 
   try {
-    await rewriteReferences(projectDir, lockfile, config.studioFlags ?? false);
+    await withSpinner("Rewriting references in Studio", () =>
+      rewriteReferences(projectDir, lockfile, config.studioFlags ?? false),
+    );
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     consola.warn(
@@ -225,6 +234,21 @@ export async function scanAssets(
   }
 
   return assets.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/** Shows a spinner while `task` runs, holding back logs so they print after it instead of over it. */
+async function withSpinner<T>(
+  text: string,
+  task: () => Promise<T>,
+): Promise<T> {
+  const spinner = ora(text).start();
+  consola.pauseLogs();
+  try {
+    return await task();
+  } finally {
+    spinner.stop();
+    consola.resumeLogs();
+  }
 }
 
 function exists(path: string): Promise<boolean> {

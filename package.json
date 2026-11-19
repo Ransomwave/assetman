@@ -23,6 +23,7 @@
     "@modelcontextprotocol/sdk": "^1.32.2",
     "commander": "^15.1.0",
     "consola": "^3.4.2",
+    "ora": "^10.0.0",
     "sharp": "^0.35.5",
     "three": "^0.187.0"
   },
