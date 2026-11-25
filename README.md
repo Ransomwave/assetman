@@ -105,6 +105,8 @@ Assetman is configured with a project file called `assetman.json`. It is require
   - The environment variable holding your API key. Defaults to `ASSETMAN_API_KEY`.
 - `studioFlags`: boolean (optional)
   - Lets `sync` set the FFlag that makes local textures render on SurfaceAppearances and MaterialVariants. Defaults to `false`. Restart Studio after it changes.
+- `fixLocalPbrTextures`: boolean (optional)
+  - Rewrites local copies of PBR textures so Studio renders them right: RGB color maps get an opaque alpha channel, and normal maps (detected by their colors) get their X channel copied into alpha. Defaults to `false`, which keeps PNGs as they are. Uploads always use your original files.
 - `mesh`: [Mesh](#mesh) (optional)
   - How meshes are converted for Studio.
 - `ignore`: string[] (optional)

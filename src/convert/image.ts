@@ -8,14 +8,20 @@ const NORMAL_MAP_MIN_BLUE_MEAN = 200;
 const NORMAL_MAP_NEUTRAL = 128;
 const NORMAL_MAP_MAX_RED_GREEN_DRIFT = 32;
 
+/** Re-encodes an image as PNG, which Studio's local loader expects; PNGs are kept as is. */
+export async function toPng(assetPath: string, data: Buffer): Promise<Buffer> {
+  const isPng = extname(assetPath).toLowerCase() === ".png";
+  return isPng ? data : sharp(data).png().toBuffer();
+}
+
 /**
- * Converts an image into what Studio's local loader expects, always as PNG.
+ * Converts a PBR texture into what Studio's local loader expects, always as PNG.
  *
  * - RGB images get an opaque alpha channel (the loader treats RGB color maps as transparent).
  * - Normal maps get X copied into alpha (the loader reads normals swizzled: X from A, Y from G).
  * - Everything else is kept as is.
  */
-export async function processImage(
+export async function processPbrTexture(
   assetPath: string,
   data: Buffer,
 ): Promise<Buffer> {
@@ -27,8 +33,7 @@ export async function processImage(
     return sharp(data).ensureAlpha().png().toBuffer();
   }
 
-  const isPng = extname(assetPath).toLowerCase() === ".png";
-  return isPng ? data : sharp(data).png().toBuffer();
+  return toPng(assetPath, data);
 }
 
 // ponytail: pixel-statistics heuristic; add a per-asset override if it misfires.

@@ -4,9 +4,15 @@ import sharp from "sharp";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { looksLikeNormalMap, processImage } from "./image.ts";
+import { looksLikeNormalMap, processPbrTexture } from "./image.ts";
 import { localExtension, readLocalCopy } from "./localCopy.ts";
 import { DEFAULT_MESH_OPTIONS } from "./mesh.ts";
+
+const PBR_OPTIONS = { mesh: DEFAULT_MESH_OPTIONS, fixLocalPbrTextures: true };
+const PLAIN_OPTIONS = {
+  mesh: DEFAULT_MESH_OPTIONS,
+  fixLocalPbrTextures: false,
+};
 
 async function solidPng(pixel: number[], channels: 1 | 3 | 4): Promise<Buffer> {
   const size = 2;
@@ -34,7 +40,7 @@ test("detects tangent-space normal maps by channel means", () => {
 });
 
 test("normal maps get X copied into alpha", async () => {
-  const output = await processImage(
+  const output = await processPbrTexture(
     "nor.png",
     await solidPng([100, 140, 250], 3),
   );
@@ -42,7 +48,7 @@ test("normal maps get X copied into alpha", async () => {
 });
 
 test("RGB color maps get an opaque alpha channel", async () => {
-  const output = await processImage(
+  const output = await processPbrTexture(
     "tex.png",
     await solidPng([152, 98, 52], 3),
   );
@@ -51,21 +57,38 @@ test("RGB color maps get an opaque alpha channel", async () => {
 
 test("grayscale and RGBA PNGs pass through unchanged", async () => {
   const gray = await solidPng([165], 1);
-  assert.equal(await processImage("rough.png", gray), gray);
+  assert.equal(await processPbrTexture("rough.png", gray), gray);
 
   const rgba = await solidPng([1, 2, 3, 40], 4);
-  assert.equal(await processImage("logo.png", rgba), rgba);
+  assert.equal(await processPbrTexture("logo.png", rgba), rgba);
 });
 
 test("audio copies are untouched and JPEG copies become PNG", async () => {
   const directory = await mkdtemp(join(tmpdir(), "assetman-"));
   const audioPath = join(directory, "door.ogg");
   await writeFile(audioPath, "OggS");
-  const copy = await readLocalCopy("door.ogg", audioPath, DEFAULT_MESH_OPTIONS);
+  const copy = await readLocalCopy("door.ogg", audioPath, PBR_OPTIONS);
   assert.equal(copy.toString(), "OggS");
   await rm(directory, { recursive: true });
 
   assert.equal(localExtension("photo.JPG"), ".png");
   assert.equal(localExtension("door.ogg"), ".ogg");
   assert.equal(localExtension("house.fbx"), ".mesh");
+});
+
+test("without fixLocalPbrTextures, PNGs pass through and JPEGs only become PNG", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "assetman-"));
+  const pngPath = join(directory, "tex.png");
+  const rgb = await solidPng([152, 98, 52], 3);
+  await writeFile(pngPath, rgb);
+  assert.deepEqual(await readLocalCopy("tex.png", pngPath, PLAIN_OPTIONS), rgb);
+
+  const jpegPath = join(directory, "photo.jpg");
+  await writeFile(jpegPath, await sharp(rgb).jpeg().toBuffer());
+  const copy = await readLocalCopy("photo.jpg", jpegPath, PLAIN_OPTIONS);
+  const { format, channels } = await sharp(copy).metadata();
+  assert.equal(format, "png");
+  assert.equal(channels, 3);
+
+  await rm(directory, { recursive: true });
 });

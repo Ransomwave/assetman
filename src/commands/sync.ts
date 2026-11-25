@@ -13,8 +13,11 @@ import {
   type UploadSelection,
   uploadAssets,
 } from "../cloud/upload.ts";
-import { readLocalCopy, SUPPORTED_EXTENSIONS } from "../convert/localCopy.ts";
-import type { MeshOptions } from "../convert/mesh.ts";
+import {
+  type ConvertOptions,
+  readLocalCopy,
+  SUPPORTED_EXTENSIONS,
+} from "../convert/localCopy.ts";
 import { loadConfig } from "../project/config.ts";
 import {
   currentValue,
@@ -76,7 +79,14 @@ export async function sync(
       : false;
 
   const assets = await withSpinner("Scanning assets", () =>
-    scanAssets(assetsDir, config.mesh, config.ignore),
+    scanAssets(
+      assetsDir,
+      {
+        mesh: config.mesh,
+        fixLocalPbrTextures: config.fixLocalPbrTextures ?? false,
+      },
+      config.ignore,
+    ),
   );
   const { lockfile, changes } = reconcile(assets, previousLockfile);
   let uploads = pathsToUpload(lockfile, options.upload ?? false, assetsDir);
@@ -213,10 +223,10 @@ function printCurrentValues(
 /** A scanned asset plus the bytes its local copy should contain. */
 type ProcessedAsset = ScannedAsset & { data: Buffer };
 
-// ponytail: reprocesses every image on each sync; cache by source hash if it gets slow.
+// ponytail: reconverts every asset on each sync; cache by source hash if it gets slow.
 export async function scanAssets(
   assetsDir: string,
-  meshOptions: MeshOptions,
+  convertOptions: ConvertOptions,
   ignore: string[] = [],
 ): Promise<ProcessedAsset[]> {
   const assets: ProcessedAsset[] = [];
@@ -228,7 +238,7 @@ export async function scanAssets(
 
     const path = relativePath.split(sep).join("/");
     const sourcePath = join(assetsDir, relativePath);
-    const data = await readLocalCopy(path, sourcePath, meshOptions);
+    const data = await readLocalCopy(path, sourcePath, convertOptions);
     const hash = createHash("sha256").update(data).digest("hex");
     assets.push({ path, hash, data });
   }

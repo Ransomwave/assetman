@@ -17,6 +17,8 @@ export type Config = {
   studioFlags?: boolean;
   /** Name of the environment variable that holds the Open Cloud API key. */
   apiKeyEnv?: string;
+  /** Rewrites local copies of PBR textures so Studio renders them right. */
+  fixLocalPbrTextures?: boolean;
   /** How .glb/.gltf files are converted into local meshes. */
   mesh: MeshOptions;
   /** Globs (relative to the assets folder) for files `sync` skips. */
@@ -57,6 +59,15 @@ export async function loadConfig(projectDir: string): Promise<Config> {
   if (typeof mesh.center !== "boolean") {
     throw new Error(
       `${CONFIG_FILE_NAME}: "mesh.center" must be true or false.`,
+    );
+  }
+
+  if (
+    config.fixLocalPbrTextures !== undefined &&
+    typeof config.fixLocalPbrTextures !== "boolean"
+  ) {
+    throw new Error(
+      `${CONFIG_FILE_NAME}: "fixLocalPbrTextures" must be true or false.`,
     );
   }
 

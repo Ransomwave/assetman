@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { fbxToMesh } from "./fbx.ts";
 import { gltfToMesh } from "./gltf.ts";
-import { IMAGE_EXTENSIONS, processImage } from "./image.ts";
+import { IMAGE_EXTENSIONS, processPbrTexture, toPng } from "./image.ts";
 import type { MeshOptions } from "./mesh.ts";
 
 export const MESH_EXTENSIONS = new Set([".glb", ".gltf", ".fbx"]);
@@ -27,16 +27,25 @@ export function localExtension(assetPath: string): string {
   return ext;
 }
 
+export type ConvertOptions = {
+  mesh: MeshOptions;
+  /** Rewrites RGB color maps and normal maps so Studio's local PBR loader reads them right. */
+  fixLocalPbrTextures: boolean;
+};
+
 /** The bytes an asset's local copy should contain, converted for Studio's local loader. */
 export async function readLocalCopy(
   assetPath: string,
   sourcePath: string,
-  meshOptions: MeshOptions,
+  options: ConvertOptions,
 ): Promise<Buffer> {
   const ext = extname(assetPath).toLowerCase();
-  if (ext === ".fbx") return fbxToMesh(sourcePath, meshOptions.center);
-  if (MESH_EXTENSIONS.has(ext)) return gltfToMesh(sourcePath, meshOptions);
+  if (ext === ".fbx") return fbxToMesh(sourcePath, options.mesh.center);
+  if (MESH_EXTENSIONS.has(ext)) return gltfToMesh(sourcePath, options.mesh);
 
   const source = await readFile(sourcePath);
-  return IMAGE_EXTENSIONS.has(ext) ? processImage(assetPath, source) : source;
+  if (!IMAGE_EXTENSIONS.has(ext)) return source;
+  return options.fixLocalPbrTextures
+    ? processPbrTexture(assetPath, source)
+    : toPng(assetPath, source);
 }

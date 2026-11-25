@@ -14,7 +14,11 @@ test("skips files matching the ignore globs", async () => {
   }
 
   const ignore = ["**/*_old.*", "sfx/wip/**"];
-  const assets = await scanAssets(assetsDir, DEFAULT_MESH_OPTIONS, ignore);
+  const assets = await scanAssets(
+    assetsDir,
+    { mesh: DEFAULT_MESH_OPTIONS, fixLocalPbrTextures: false },
+    ignore,
+  );
   assert.deepEqual(
     assets.map((asset) => asset.path),
     ["sfx/door.ogg"],
