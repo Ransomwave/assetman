@@ -7,6 +7,12 @@ import {
   TURN_TO_ROBLOX_FRONT,
 } from "./mesh.ts";
 
+// FBXLoader reads window.innerWidth/innerHeight as the default aspect of cameras in the file.
+(globalThis as { window?: object }).window ??= {
+  innerWidth: 1,
+  innerHeight: 1,
+};
+
 /**
  * Converts an .fbx file into Roblox's binary `.mesh` format, merging every mesh in it.
  * The file's units are studs, like Roblox's FBX importer, so `mesh.scale` doesn't apply.
