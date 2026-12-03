@@ -9,7 +9,7 @@ import { localExtension } from "../convert/localCopy.ts";
 
 export const LOCAL_PREFIX = "assetman";
 const LOCAL_HASH_LENGTH = 8;
-const LOCAL_SCHEME = "rbxasset://";
+export const LOCAL_SCHEME = "rbxasset://";
 const LOCAL_VALUE_PREFIX = `${LOCAL_SCHEME}${LOCAL_PREFIX}/`;
 
 export type ScannedAsset = {
@@ -29,6 +29,12 @@ export function localCopyPath(assetPath: string, hash: string): string {
   const { dir, name } = posix.parse(assetPath);
   const fileName = `${name}.${hash.slice(0, LOCAL_HASH_LENGTH)}${localExtension(assetPath)}`;
   return posix.join(LOCAL_PREFIX, dir, fileName);
+}
+
+/** Path of the upscaled copy Pixelated SurfaceAppearances use in place of a local copy. */
+export function pixelatedCopyPath(copyPath: string): string {
+  const { dir, name, ext } = posix.parse(copyPath);
+  return posix.join(dir, `${name}.pixelated${ext}`);
 }
 
 export function localValue(assetPath: string, hash: string): string {

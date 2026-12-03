@@ -29,6 +29,7 @@ import {
 import {
   type Change,
   localCopyPath,
+  pixelatedCopyPath,
   reconcile,
   type ScannedAsset,
   staleLocalCopies,
@@ -152,7 +153,12 @@ export async function sync(
 
   try {
     await withSpinner("Rewriting references in Studio", () =>
-      rewriteReferences(projectDir, lockfile, config.studioFlags ?? false),
+      rewriteReferences(
+        projectDir,
+        contentDir,
+        lockfile,
+        config.studioFlags ?? false,
+      ),
     );
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -202,6 +208,7 @@ async function removeStaleCopies(
   const stale = staleLocalCopies(lockfile);
   for (const path of stale) {
     await rm(join(contentDir, path), { force: true });
+    await rm(join(contentDir, pixelatedCopyPath(path)), { force: true });
   }
   if (stale.length > 0) {
     consola.debug(`Removed ${stale.length} old local copies.`);

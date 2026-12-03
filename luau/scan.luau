@@ -32,8 +32,8 @@ const LOAD_ATTEMPTS = 5
 const LOAD_RETRY_SECONDS = 2
 
 type Input = {
-	mode: "rewrite" | "scan" | "findUsed" | "findMeshIds",
-	-- Old value -> new value (rewrite mode).
+	mode: "rewrite" | "scan" | "findUsed" | "findMeshIds" | "findPixelated",
+	-- Old value -> new value (rewrite and findPixelated modes).
 	rewrites: { [string]: string }?,
 	-- Values assetman already manages (scan mode).
 	known: { [string]: boolean }?,
@@ -54,6 +54,13 @@ type Problem = { path: string, property: string, value: string, reason: string }
 
 -- Studio bug: local textures don't render on these (hidden TexturePack blocks them).
 const PBR_CLASSES = { "SurfaceAppearance", "MaterialVariant" }
+
+-- Studio bug: local textures don't render on Pixelated SurfaceAppearances. While their maps are
+-- local, they use Default with upscaled `.pixelated.png` copies, tagged so Pixelated comes back
+-- once the maps are uploaded.
+const PIXELATED_ATTRIBUTE = "assetmanPixelated"
+const PIXELATED_SUFFIX = ".pixelated.png"
+const PNG_SUFFIX = ".png"
 
 const assetPropertiesByClass: { [string]: { AssetProperty } } = {}
 
@@ -170,6 +177,80 @@ local function isPbrInstance(instance: Instance): boolean
 	return false
 end
 
+local function endsWith(value: string, suffix: string): boolean
+	return string.sub(value, -#suffix) == suffix
+end
+
+--[=[
+	Maps an upscaled `.pixelated.png` copy back to the local copy it was made from.
+]=]
+local function toCanonical(value: string): string
+	if isLocal(value) and endsWith(value, PIXELATED_SUFFIX) then
+		return string.sub(value, 1, -#PIXELATED_SUFFIX - 1) .. PNG_SUFFIX
+	end
+	return value
+end
+
+local function wantsPixelated(instance: Instance): boolean
+	if not instance:IsA("SurfaceAppearance") then return false end
+	if instance:GetAttribute(PIXELATED_ATTRIBUTE) == true then return true end
+	const ok, mode = pcall(function()
+		return (instance :: any).ResampleMode :: EnumItem
+	end)
+	return ok and mode.Name == "Pixelated"
+end
+
+--[=[
+	The value a property should end up with: its current value after `rewrites`,
+	pointing at the upscaled copy when the instance wants Pixelated and the value is local.
+]=]
+local function targetValue(value: string, rewrites: { [string]: string }, isPixelated: boolean): string
+	const canonical = toCanonical(value)
+	const target = rewrites[canonical] or canonical
+	if isPixelated and isLocal(target) and endsWith(target, PNG_SUFFIX) then
+		return string.sub(target, 1, -#PNG_SUFFIX - 1) .. PIXELATED_SUFFIX
+	end
+	return target
+end
+
+--[=[
+	Switches a Pixelated SurfaceAppearance to Default while it uses local maps,
+	and back to Pixelated once none are local.
+]=]
+local function applyPixelatedMode(surfaceAppearance: Instance, hasLocalMaps: boolean)
+	pcall(function()
+		if hasLocalMaps then
+			surfaceAppearance:SetAttribute(PIXELATED_ATTRIBUTE, true);
+			(surfaceAppearance :: SurfaceAppearance).ResampleMode = Enum.ResamplerMode.Default
+		elseif surfaceAppearance:GetAttribute(PIXELATED_ATTRIBUTE) == true then
+			(surfaceAppearance :: SurfaceAppearance).ResampleMode = Enum.ResamplerMode.Pixelated
+			surfaceAppearance:SetAttribute(PIXELATED_ATTRIBUTE, nil)
+		end
+	end)
+end
+
+--[=[
+	Local copies (as their current values) used by SurfaceAppearances that want Pixelated,
+	so the CLI can write their upscaled copies before `rewrite` points at them.
+]=]
+local function findPixelated(rewrites: { [string]: string }): { values: { string } }
+	const found: { [string]: boolean } = {}
+	forEachInstance(function(instance)
+		if not wantsPixelated(instance) then return end
+		for _, property in getAssetProperties(instance.ClassName) do
+			const value = readValue(instance, property)
+			const target = value and targetValue(value, rewrites, false)
+			if target and isLocal(target) then found[target] = true end
+		end
+	end)
+
+	const values: { string } = {}
+	for value in found do
+		table.insert(values, value)
+	end
+	return { values = values }
+end
+
 local function rewrite(rewrites: { [string]: string })
 	local changed = 0
 	local scriptsChanged = 0
@@ -178,19 +259,22 @@ local function rewrite(rewrites: { [string]: string })
 
 	forEachInstance(function(instance)
 		const isPbr = isPbrInstance(instance)
+		const isPixelated = wantsPixelated(instance)
+		local hasLocalMaps = false
 
 		for _, property in getAssetProperties(instance.ClassName) do
 			const value = readValue(instance, property)
-			const newValue = value and rewrites[value]
+			const finalValue = value and targetValue(value, rewrites, isPixelated)
+			if finalValue and isLocal(finalValue) then
+				hasLocalMaps = true
+				if isPbr then pbrLocalPaths[instance:GetFullName()] = true end
+			end
 
-			const finalValue = newValue or value
-			if isPbr and finalValue and isLocal(finalValue) then pbrLocalPaths[instance:GetFullName()] = true end
+			if not value or not finalValue or finalValue == value then continue end
 
-			if not value or not newValue then continue end
-
-			local ok, err = pcall(writeValue, instance, property, newValue)
+			local ok, err = pcall(writeValue, instance, property, finalValue)
 			if not ok and property.isMesh and instance:IsA("MeshPart") then
-				ok, err = pcall(applyMesh, instance, newValue)
+				ok, err = pcall(applyMesh, instance, finalValue)
 			end
 
 			if ok then
@@ -204,6 +288,8 @@ local function rewrite(rewrites: { [string]: string })
 				})
 			end
 		end
+
+		if isPixelated then applyPixelatedMode(instance, hasLocalMaps) end
 
 		if instance:IsA("LuaSourceContainer") then
 			const ok, source = pcall(function()
@@ -249,7 +335,8 @@ end
 local function scan(known: { [string]: boolean }, only: { [string]: boolean }?)
 	const unmanaged: { [string]: { string } } = {}
 
-	local function record(value: string, path: string)
+	local function record(rawValue: string, path: string)
+		const value = toCanonical(rawValue)
 		if known[value] or not isUserAsset(value) or (only and not only[value]) then return end
 		const paths = unmanaged[value] or {}
 		unmanaged[value] = paths
@@ -318,6 +405,8 @@ local function main(input: Input): string
 			table.insert(used, value)
 		end
 		return HttpService:JSONEncode({ used = used })
+	elseif input.mode == "findPixelated" then
+		return HttpService:JSONEncode(findPixelated(input.rewrites or {}))
 	elseif input.mode == "findMeshIds" then
 		return HttpService:JSONEncode(findMeshIds(input.modelId :: number))
 	end

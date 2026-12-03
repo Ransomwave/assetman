@@ -149,6 +149,7 @@ Make sure that your API key is under the creator (user or group) that you've def
 - Images (`.png`, `.jpg`, `.jpeg`)
   - Local copies of images used by SurfaceAppearances and MaterialVariants only render with `studioFlags` enabled.
   - Local SurfaceAppearances always look glossy, even with only a ColorMap. Roblox builds the roughness and metalness data for SurfaceAppearances on its servers, which only happens for uploaded textures. Locally, Studio falls back to a nearly mirror-like roughness and ignores your RoughnessMap and MetalnessMap. Upload the textures to see the real result.
+  - Studio doesn't render local textures on SurfaceAppearances with `ResampleMode = Pixelated`. To work around it, `sync` switches those SurfaceAppearances to `Default`, points them at copies upscaled with nearest-neighbour (up to 1024 px), and tags them with an `assetmanPixelated` attribute. Once their textures are uploaded, `sync` restores `Pixelated` and removes the attribute. To opt one out, remove the attribute.
 - Audio (`.mp3`, `.ogg`, `.wav`)
   - Studio can't play local `.flac` files, so they're not supported.
 - Meshes (`.fbx`, `.glb`, `.gltf`)
@@ -159,6 +160,7 @@ Make sure that your API key is under the creator (user or group) that you've def
 ### Considerations
 
 - Studio creates a new `content` folder with every update, which removes your local copies. Run `assetman sync` to copy them back.
+
 - `sync` deletes old local copies once no asset uses them. A place you haven't opened since a file changed may show that asset missing until you open it and sync.
 
 - Scripts are only rewritten where they contain a full `"rbxassetid://…"` or `"rbxasset://…"` string. Bare asset IDs are left untouched.

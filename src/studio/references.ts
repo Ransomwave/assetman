@@ -1,7 +1,14 @@
 import { consola } from "consola";
+import { access, readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { upscalePixelated } from "../convert/image.ts";
 import type { Lockfile } from "../project/lockfile.ts";
-import { rewriteMap } from "../project/reconcile.ts";
-import { runScanScript, withStudio } from "./mcp.ts";
+import {
+  LOCAL_SCHEME,
+  pixelatedCopyPath,
+  rewriteMap,
+} from "../project/reconcile.ts";
+import { runScanScript, type StudioConnection, withStudio } from "./mcp.ts";
 
 type Problem = {
   path: string;
@@ -32,16 +39,24 @@ export async function findReferencedValues(
   return new Set(used);
 }
 
-/** Rewrites every old asset value in the open place to its current value. */
+/**
+ * Rewrites every old asset value in the open place to its current value.
+ * Pixelated SurfaceAppearances with local maps get upscaled copies and Default sampling instead.
+ */
 export async function rewriteReferences(
   projectDir: string,
+  contentDir: string,
   lockfile: Lockfile,
   hasStudioFlags: boolean,
 ): Promise<void> {
   const rewrites = Object.fromEntries(rewriteMap(lockfile));
-  const report = await withStudio(projectDir, (connection) =>
-    runScanScript<RewriteReport>(connection, { mode: "rewrite", rewrites }),
-  );
+  const report = await withStudio(projectDir, async (connection) => {
+    await writePixelatedCopies(connection, contentDir, lockfile, rewrites);
+    return runScanScript<RewriteReport>(connection, {
+      mode: "rewrite",
+      rewrites,
+    });
+  });
 
   if (report.changed > 0) {
     consola.success(
@@ -58,6 +73,41 @@ export async function rewriteReferences(
     consola.warn(
       'Local textures on SurfaceAppearance/MaterialVariant only render with "studioFlags": true in assetman.json:\n' +
         report.pbrLocal.map((path) => `  ${path}`).join("\n"),
+    );
+  }
+}
+
+/** Writes upscaled copies of the local maps Pixelated SurfaceAppearances use, before the rewrite points at them. */
+async function writePixelatedCopies(
+  connection: StudioConnection,
+  contentDir: string,
+  lockfile: Lockfile,
+  rewrites: Record<string, string>,
+): Promise<void> {
+  const { values } = await runScanScript<{ values: string[] }>(connection, {
+    mode: "findPixelated",
+    rewrites,
+  });
+
+  // Only this project's own copies, so a value from the place can't point the write elsewhere.
+  const ownLocalValues = new Set(
+    Object.values(lockfile).map((entry) => entry.local),
+  );
+  for (const value of values) {
+    if (!ownLocalValues.has(value)) continue;
+
+    const relativeCopyPath = value.slice(LOCAL_SCHEME.length);
+    const copyPath = join(contentDir, relativeCopyPath);
+    const upscaledPath = join(contentDir, pixelatedCopyPath(relativeCopyPath));
+    const alreadyWritten = await access(upscaledPath).then(
+      () => true,
+      () => false,
+    );
+    if (alreadyWritten) continue;
+
+    await writeFile(
+      upscaledPath,
+      await upscalePixelated(await readFile(copyPath)),
     );
   }
 }

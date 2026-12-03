@@ -4,7 +4,11 @@ import sharp from "sharp";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { looksLikeNormalMap, processPbrTexture } from "./image.ts";
+import {
+  looksLikeNormalMap,
+  processPbrTexture,
+  upscalePixelated,
+} from "./image.ts";
 import { localExtension, readLocalCopy } from "./localCopy.ts";
 import { DEFAULT_MESH_OPTIONS } from "./mesh.ts";
 
@@ -91,4 +95,21 @@ test("without fixLocalPbrTextures, PNGs pass through and JPEGs only become PNG",
   assert.equal(channels, 3);
 
   await rm(directory, { recursive: true });
+});
+
+test("pixel art upscales by a whole factor to at most 1024 px, keeping exact pixels", async () => {
+  const raw = Buffer.from([255, 0, 0, 255, 0, 0, 255, 255, 0, 255, 0, 255]);
+  const source = await sharp(raw, { raw: { width: 3, height: 1, channels: 4 } })
+    .png()
+    .toBuffer();
+
+  const output = await upscalePixelated(source);
+  const { data, info } = await sharp(output)
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height], [1023, 341]);
+  const pixelAt = (x: number) => [...data.subarray(x * 4, x * 4 + 4)];
+  assert.deepEqual(pixelAt(340), [255, 0, 0, 255]);
+  assert.deepEqual(pixelAt(341), [0, 0, 255, 255]);
+  assert.deepEqual(pixelAt(1022), [0, 255, 0, 255]);
 });

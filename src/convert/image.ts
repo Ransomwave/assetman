@@ -8,6 +8,9 @@ const NORMAL_MAP_MIN_BLUE_MEAN = 200;
 const NORMAL_MAP_NEUTRAL = 128;
 const NORMAL_MAP_MAX_RED_GREEN_DRIFT = 32;
 
+// Roblox's maximum texture size.
+const PIXELATED_MAX_SIZE = 1024;
+
 /** Re-encodes an image as PNG, which Studio's local loader expects; PNGs are kept as is. */
 export async function toPng(assetPath: string, data: Buffer): Promise<Buffer> {
   const isPng = extname(assetPath).toLowerCase() === ".png";
@@ -64,6 +67,22 @@ async function swizzleNormalMap(data: Buffer): Promise<Buffer> {
   return sharp(rgba, {
     raw: { width: info.width, height: info.height, channels: 4 },
   })
+    .png()
+    .toBuffer();
+}
+
+/**
+ * Scales pixel art up by the largest whole factor that stays within 1024 px, keeping hard
+ * pixel edges, so it looks crisp under Default (bilinear) sampling.
+ */
+export async function upscalePixelated(data: Buffer): Promise<Buffer> {
+  const { width, height } = await sharp(data).metadata();
+  const factor = Math.max(
+    1,
+    Math.floor(PIXELATED_MAX_SIZE / Math.max(width, height)),
+  );
+  return sharp(data)
+    .resize(width * factor, height * factor, { kernel: "nearest" })
     .png()
     .toBuffer();
 }
