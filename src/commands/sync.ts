@@ -3,6 +3,7 @@ import { consola } from "consola";
 import { createHash } from "node:crypto";
 import { access, glob, mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, sep } from "node:path";
+import { styleText } from "node:util";
 import ora from "ora";
 import {
   openCloudFromEnv,
@@ -269,11 +270,12 @@ function exists(path: string): Promise<boolean> {
 }
 
 const CHANGE_LABELS: Record<Change["kind"], string> = {
-  added: "+ added",
-  modified: "~ modified",
-  moved: "> moved",
-  deleted: "- deleted",
+  added: styleText("green", "+ added"),
+  modified: styleText("yellow", "~ modified"),
+  moved: styleText("blue", "> moved"),
+  deleted: styleText("red", "- deleted"),
 };
+const UPLOAD_LABEL = styleText("cyan", "^ upload");
 
 function reportChanges(
   changes: Change[],
@@ -291,5 +293,5 @@ function reportChanges(
   if (missingCopyCount > 0) {
     consola.info(`${missingCopyCount} local copies missing from Studio.`);
   }
-  for (const path of uploads) consola.log(`  ^ upload  ${path}`);
+  for (const path of uploads) consola.log(`  ${UPLOAD_LABEL}  ${path}`);
 }
