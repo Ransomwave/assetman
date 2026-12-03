@@ -62,17 +62,13 @@ const assetPropertiesByClass: { [string]: { AssetProperty } } = {}
 ]=]
 local function getAssetProperties(className: string): { AssetProperty }
 	const cached = assetPropertiesByClass[className]
-	if cached then
-		return cached
-	end
+	if cached then return cached end
 
 	const properties: { AssetProperty } = {}
 	-- Returns nil (or errors) for some internal classes.
 	const ok, classProperties = pcall(ReflectionService.GetPropertiesOfClass, ReflectionService, className)
 	for _, property in (ok and classProperties) or {} do
-		if property.ContentType == nil then
-			continue
-		end
+		if property.ContentType == nil then continue end
 		table.insert(properties, {
 			name = property.Name,
 			isContent = property.Type.ScriptType == "Content",
@@ -88,12 +84,8 @@ local function readValue(instance: Instance, property: AssetProperty): string?
 	const ok, value = pcall(function()
 		return (instance :: any)[property.name]
 	end)
-	if not ok or value == nil then
-		return nil
-	end
-	if property.isContent then
-		return (value :: Content).Uri
-	end
+	if not ok or value == nil then return nil end
+	if property.isContent then return (value :: Content).Uri end
 	return value :: string
 end
 
@@ -128,9 +120,7 @@ local function replaceExact(source: string, oldValue: string, newValue: string):
 
 	while true do
 		const matchStart, matchEnd = string.find(source, oldValue, searchFrom, true)
-		if not matchStart then
-			break
-		end
+		if not matchStart then break end
 
 		const nextChar = string.sub(source, matchEnd + 1, matchEnd + 1)
 		if string.match(nextChar, "%w") then
@@ -153,24 +143,18 @@ local function setSource(script: LuaSourceContainer, newSource: string)
 			return newSource
 		end)
 	end)
-	if not ok then
-		(script :: any).Source = newSource
-	end
+	if not ok then (script :: any).Source = newSource end
 end
 
 local function forEachInstance(callback: (Instance) -> ())
 	local processed = 0
 	for _, serviceName in PLACE_SERVICES do
 		const service = game:FindService(serviceName)
-		if not service then
-			continue
-		end
+		if not service then continue end
 		for _, instance in service:GetDescendants() do
 			callback(instance)
 			processed += 1
-			if processed % BATCH_SIZE == 0 then
-				task.wait()
-			end
+			if processed % BATCH_SIZE == 0 then task.wait() end
 		end
 	end
 end
@@ -181,9 +165,7 @@ end
 
 local function isPbrInstance(instance: Instance): boolean
 	for _, className in PBR_CLASSES do
-		if instance:IsA(className) then
-			return true
-		end
+		if instance:IsA(className) then return true end
 	end
 	return false
 end
@@ -202,13 +184,9 @@ local function rewrite(rewrites: { [string]: string })
 			const newValue = value and rewrites[value]
 
 			const finalValue = newValue or value
-			if isPbr and finalValue and isLocal(finalValue) then
-				pbrLocalPaths[instance:GetFullName()] = true
-			end
+			if isPbr and finalValue and isLocal(finalValue) then pbrLocalPaths[instance:GetFullName()] = true end
 
-			if not value or not newValue then
-				continue
-			end
+			if not value or not newValue then continue end
 
 			local ok, err = pcall(writeValue, instance, property, newValue)
 			if not ok and property.isMesh and instance:IsA("MeshPart") then
@@ -231,9 +209,7 @@ local function rewrite(rewrites: { [string]: string })
 			const ok, source = pcall(function()
 				return (instance :: any).Source :: string
 			end)
-			if not ok then
-				return
-			end
+			if not ok then return end
 
 			local newSource = source
 			local replacements = 0
@@ -260,9 +236,7 @@ local function rewrite(rewrites: { [string]: string })
 end
 
 local function isUserAsset(value: string): boolean
-	if value == "" then
-		return false
-	end
+	if value == "" then return false end
 	const isBuiltin = string.sub(value, 1, #BUILTIN_PREFIX) == BUILTIN_PREFIX
 		and string.sub(value, 1, #ASSETMAN_PREFIX) ~= ASSETMAN_PREFIX
 	return not isBuiltin
@@ -276,14 +250,10 @@ local function scan(known: { [string]: boolean }, only: { [string]: boolean }?)
 	const unmanaged: { [string]: { string } } = {}
 
 	local function record(value: string, path: string)
-		if known[value] or not isUserAsset(value) or (only and not only[value]) then
-			return
-		end
+		if known[value] or not isUserAsset(value) or (only and not only[value]) then return end
 		const paths = unmanaged[value] or {}
 		unmanaged[value] = paths
-		if not table.find(paths, path) then
-			table.insert(paths, path)
-		end
+		if not table.find(paths, path) then table.insert(paths, path) end
 	end
 
 	forEachInstance(function(instance)
@@ -301,9 +271,7 @@ local function scan(known: { [string]: boolean }, only: { [string]: boolean }?)
 			const ok, source = pcall(function()
 				return (instance :: any).Source :: string
 			end)
-			if not ok then
-				return
-			end
+			if not ok then return end
 			for value in string.gmatch(source, "rbxassetid://%d+") do
 				record(value, instance:GetFullName())
 			end
@@ -335,9 +303,7 @@ local function findMeshIds(modelId: number): { meshIds: { string } }
 
 	const meshIds: { string } = {}
 	for _, descendant in (model :: Model):GetDescendants() do
-		if descendant:IsA("MeshPart") then
-			table.insert(meshIds, descendant.MeshId)
-		end
+		if descendant:IsA("MeshPart") then table.insert(meshIds, descendant.MeshId) end
 	end
 	(model :: Model):Destroy()
 	return { meshIds = meshIds }
