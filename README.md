@@ -6,7 +6,7 @@ To the rescue of your local assets!
 
 Assetman is a command-line asset manager for Roblox inspired by [Asphalt](https://github.com/jackTabsCode/asphalt). It allows you to iterate on your local assets and upload them to Roblox with ease.
 
-It is meant to be extremely minimal and never get in your way. To this end, it uses the MCP Roblox Studio comes with to perform actions in Studio instead of requiring you to install a plugin.
+It is meant to be extremely minimal and never get in your way. To this end, it uses Studio's built-in MCP to perform Studio actions instead of requiring a separate plugin.
 
 ## Features
 
@@ -155,7 +155,9 @@ Make sure that your API key is under the creator (user or group) that you've def
 - Meshes (`.fbx`, `.glb`, `.gltf`)
   - Each file becomes a single MeshPart: every object in it is merged. When a mesh changes, parts keep their scale relative to it, so changes in proportion show up.
   - FBX files are uploaded as Models, the same way the Roblox Blender plugin does, and assetman reads the mesh ID back through Studio. Exporting with the plugin's settings gives an exact match, both locally and when uploaded.
-  - glTF files can't be uploaded yet, since Roblox's glTF importer may not match the local conversion.
+
+> [!NOTE]
+> `.gltf` and `.glb` files cannot be uploaded yet. They need a bit more work and testing which my workflows don't cover, as I mostly use FBX. If you want to help, please open a pull request.
 
 ### Considerations
 
