@@ -85,7 +85,7 @@ export function pathsToUpload(
 }
 
 /** A selected path as a path inside the assets folder (`""` for the folder itself). */
-function toAssetPath(selectedPath: string, assetsDir: string): string {
+export function toAssetPath(selectedPath: string, assetsDir: string): string {
   const fromCurrentFolder = relative(assetsDir, resolve(selectedPath));
   const isInsideAssets =
     !fromCurrentFolder.startsWith("..") && !isAbsolute(fromCurrentFolder);

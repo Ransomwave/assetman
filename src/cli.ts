@@ -3,6 +3,7 @@ import { Command } from "commander";
 import { consola } from "consola";
 import { findProjectDir } from "./project/config.ts";
 import { loadNearestEnvFile } from "./project/env.ts";
+import { printAssetId } from "./commands/id.ts";
 import { init } from "./commands/init.ts";
 import { listUnmanaged } from "./commands/unmanaged.ts";
 import { sync } from "./commands/sync.ts";
@@ -42,6 +43,12 @@ program
     "list asset references in the open place that assetman doesn't manage",
   )
   .action(() => listUnmanaged(findProjectDir(process.cwd())));
+
+program
+  .command("id")
+  .description("print the asset ID references to a file should use")
+  .argument("<path>", "the asset file")
+  .action((path) => printAssetId(findProjectDir(process.cwd()), path));
 
 try {
   await program.parseAsync();
