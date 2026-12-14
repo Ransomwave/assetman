@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { Mesh } from "three";
+import { Loader, LoadingManager, type Mesh, Texture } from "three";
 import { FBXLoader } from "three/examples/jsm/loaders/FBXLoader.js";
 import {
   encodeForRoblox,
@@ -12,6 +12,17 @@ import {
   innerWidth: 1,
   innerHeight: 1,
 };
+
+// Texture images need a DOM to load, and only the geometry is converted.
+class SkippedTextureLoader extends Loader<Texture> {
+  override load(): Texture {
+    return new Texture();
+  }
+}
+const geometryOnlyManager = new LoadingManager().addHandler(
+  /./,
+  new SkippedTextureLoader(),
+);
 
 /**
  * Converts an .fbx file into Roblox's binary `.mesh` format, merging every mesh in it.
@@ -28,7 +39,7 @@ export async function fbxToMesh(
     file.byteOffset,
     file.byteOffset + file.byteLength,
   );
-  const scene = new FBXLoader().parse(buffer, "");
+  const scene = new FBXLoader(geometryOnlyManager).parse(buffer, "");
   scene.updateMatrixWorld(true);
 
   const mesh: MeshData = { positions: [], normals: [], uvs: [], indices: [] };
