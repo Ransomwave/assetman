@@ -62,6 +62,14 @@ You can also perform a dry run to see which assets would be synced. This exits w
 assetman sync --dry-run
 ```
 
+### `assetman id <file>`
+
+Prints the asset ID that the open place should use for a given file.
+
+```bash
+assetman id assets/sfx/door.ogg
+```
+
 ### `assetman unmanaged`
 
 Lists asset references in the open place that assetman doesn't manage, along with the instances that use them.
