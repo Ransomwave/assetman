@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
 import { consola } from "consola";
+import { findProjectDir } from "./project/config.ts";
 import { loadNearestEnvFile } from "./project/env.ts";
 import { init } from "./commands/init.ts";
 import { listUnmanaged } from "./commands/unmanaged.ts";
@@ -33,14 +34,14 @@ program
     "--include-unused",
     "with --upload, also upload assets the open place doesn't reference",
   )
-  .action((options) => sync(process.cwd(), options));
+  .action((options) => sync(findProjectDir(process.cwd()), options));
 
 program
   .command("unmanaged")
   .description(
     "list asset references in the open place that assetman doesn't manage",
   )
-  .action(() => listUnmanaged(process.cwd()));
+  .action(() => listUnmanaged(findProjectDir(process.cwd())));
 
 try {
   await program.parseAsync();

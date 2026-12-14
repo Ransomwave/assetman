@@ -1,8 +1,20 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { DEFAULT_MESH_OPTIONS, type MeshOptions } from "../convert/mesh.ts";
+import { findUp } from "./findUp.ts";
 
 export const CONFIG_FILE_NAME = "assetman.json";
+
+/** The closest folder at or above `startDir` with an assetman.json. */
+export function findProjectDir(startDir: string): string {
+  const projectDir = findUp(startDir, CONFIG_FILE_NAME);
+  if (!projectDir) {
+    throw new Error(
+      `No ${CONFIG_FILE_NAME} in ${startDir} or above. Run \`assetman init\` first.`,
+    );
+  }
+  return projectDir;
+}
 
 export type Creator = { type: "user" | "group"; id: number };
 
