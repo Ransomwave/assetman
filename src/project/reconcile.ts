@@ -121,8 +121,11 @@ function updateEntry(
 export function staleLocalCopies(lockfile: Lockfile): string[] {
   const entries = Object.values(lockfile);
   // Live assets keep their local copy even when the cloud ID is current, so sync doesn't rewrite it every run.
+  // Lowercased: on case-insensitive file systems, a renamed asset's old copy is the same file as its new one.
   const inUse = new Set(
-    entries.filter((entry) => !entry.deleted).map((entry) => entry.local),
+    entries
+      .filter((entry) => !entry.deleted)
+      .map((entry) => entry.local?.toLowerCase()),
   );
   const stale = new Set<string>();
 
@@ -131,7 +134,10 @@ export function staleLocalCopies(lockfile: Lockfile): string[] {
       ? [...entry.history, entry.local]
       : entry.history;
     for (const value of candidates) {
-      if (value?.startsWith(LOCAL_VALUE_PREFIX) && !inUse.has(value)) {
+      if (
+        value?.startsWith(LOCAL_VALUE_PREFIX) &&
+        !inUse.has(value.toLowerCase())
+      ) {
         stale.add(value.slice(LOCAL_SCHEME.length));
       }
     }

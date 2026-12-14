@@ -203,3 +203,16 @@ test("lists old local copies, keeping current ones and other projects' files", (
   );
   assert.deepEqual(staleLocalCopies(lockfile), []);
 });
+
+test("a copy renamed only in case isn't stale", () => {
+  const { lockfile } = reconcile(
+    [{ path: "props/Barrel.fbx", hash: DOOR_V1 }],
+    {},
+  );
+  const renamed = reconcile(
+    [{ path: "props/barrel.fbx", hash: DOOR_V1 }],
+    lockfile,
+  );
+
+  assert.deepEqual(staleLocalCopies(renamed.lockfile), []);
+});
